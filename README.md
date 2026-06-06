@@ -54,6 +54,10 @@ npm run dev
 
 Open <http://localhost:3000>.
 
+### 4. Auto-deploy (production)
+
+Pushes to `main` on [GitHub](https://github.com/Dip-Biswas/pulse-health-planner) automatically deploy to [Vercel production](https://ai-health-planner-red.vercel.app). No manual `vercel --prod` needed.
+
 ---
 
 ## Project Structure
