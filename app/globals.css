@@ -1,0 +1,89 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg-base: #06080f;
+}
+
+html,
+body {
+  background-color: var(--bg-base);
+  color: rgb(255 255 255 / 0.92);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
+  min-height: 100vh;
+}
+
+/* Hide native number input spinners for a cleaner look */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/* Custom thin scrollbar for dark UI */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.16);
+  background-clip: padding-box;
+}
+
+/* Selection color */
+::selection {
+  background: rgba(0, 255, 136, 0.35);
+  color: #06080f;
+}
+
+/* Reusable mesh background layer */
+.app-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-color: #06080f;
+  background-image:
+    radial-gradient(at 12% 8%, rgba(0, 255, 136, 0.18) 0px, transparent 45%),
+    radial-gradient(at 88% 16%, rgba(255, 107, 107, 0.16) 0px, transparent 50%),
+    radial-gradient(at 50% 90%, rgba(91, 141, 239, 0.18) 0px, transparent 55%),
+    radial-gradient(at 80% 80%, rgba(255, 209, 102, 0.1) 0px, transparent 50%);
+}
+
+.app-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.18 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Print styles for plan export */
+@media print {
+  body {
+    background: white;
+    color: black;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
