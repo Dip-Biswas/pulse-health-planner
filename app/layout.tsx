@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Space_Grotesk } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 // Headings ~ Cabinet Grotesk vibe via Space Grotesk; body via DM Sans.
@@ -39,6 +40,7 @@ export default function RootLayout({
       <body>
         <div className="app-bg" />
         {children}
+        <Analytics />
       </body>
     </html>
   );
