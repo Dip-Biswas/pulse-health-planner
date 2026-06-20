@@ -4,7 +4,7 @@
 
 import type { HealthPlan, UserProfile } from "./types";
 
-export { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
+export { SYSTEM_PROMPT, buildDietPrompt, buildExercisePrompt } from "./prompts";
 
 interface GeneratePlanResponse {
   plan?: HealthPlan;

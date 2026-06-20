@@ -36,14 +36,9 @@ function experienceGuidanceFor(level: UserProfile["experience"]): string {
   }
 }
 
-export function buildUserPrompt(profile: UserProfile): string {
+function profileContext(profile: UserProfile): string {
   const bmi = analyzeBMI(profile.heightCm, profile.weightKg);
-  const gymContext = gymContextFor(profile);
-  const experienceGuidance = experienceGuidanceFor(profile.experience);
-
-  return `Generate a hyper-personalized health plan for the following user. Return ONLY valid JSON matching the schema below — no markdown fences, no commentary.
-
-USER PROFILE
+  return `USER PROFILE
 - Age: ${profile.age}
 - Biological sex: ${profile.sex}
 - Country: ${profile.country}
@@ -51,53 +46,71 @@ USER PROFILE
 - Weight: ${formatWeight(profile.weightKg, "kg")} (${formatWeight(profile.weightKg, "lbs")})
 - BMI: ${bmi.value} (${bmi.category})
 - Fitness goal: ${profile.goal}
-- ${gymContext}
-- ${experienceGuidance}
+- ${gymContextFor(profile)}
+- ${experienceGuidanceFor(profile.experience)}`;
+}
+
+// ---- Diet prompt (generates only the diet_plan object) ----
+export function buildDietPrompt(profile: UserProfile): string {
+  return `Generate a personalized 7-day DIET plan for the following user. Return ONLY valid JSON matching the schema below — no markdown fences, no commentary.
+
+${profileContext(profile)}
 
 REQUIREMENTS
 1. Diet must reflect ${profile.country}'s common cuisine, ingredients, and meal customs.
 2. For every food item, set "where_to_buy" to a realistic store/market in ${profile.country} (keep it brief).
 3. Provide a FULL 7-day diet in "weekly_meals" — one entry per day Monday through Sunday. Each day MUST contain 4 meals: Breakfast, Lunch, Dinner, and Snacks. The meals MUST be genuinely VARIED across the week (do not repeat the same dishes every day) while keeping each day close to the daily_calories target. Keep each meal to 1–3 food items to stay concise.
-4. Provide a 7-day weekly_schedule. Mark rest days inside the "rest_days" array AND still include those days in weekly_schedule (with focus "Rest" and an empty exercises array if you prefer, OR omit from weekly_schedule and only list in rest_days — your choice but be consistent).
-5. Every exercise MUST have a "youtube_search_query" string optimized for finding tutorial videos.
-6. daily_calories and macros must align with the user's goal (deficit for Lose Weight, surplus for Gain Weight/Build Muscle, maintenance for Stay Healthy/Improve Endurance).
-7. "tips" must contain 3–5 short, actionable strings.
-8. Exercise selection, difficulty, sets/reps, and weekly training frequency MUST match the user's training experience above.
-9. Also tailor the workout intensity and movement choices to the user's age (${profile.age}) and biological sex (${profile.sex}) — e.g. more joint-friendly options and warm-ups for older users.
-10. Strictly respect the equipment constraints above. Never program an exercise that needs equipment the user does not have.
+4. daily_calories and macros must align with the user's goal (deficit for Lose Weight, surplus for Gain Weight/Build Muscle, maintenance for Stay Healthy/Improve Endurance).
+
+REQUIRED JSON SCHEMA
+{
+  "daily_calories": number,
+  "macros": { "protein_g": number, "carbs_g": number, "fat_g": number },
+  "weekly_meals": [
+    {
+      "day": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
+      "meals": [
+        {
+          "meal": "Breakfast | Lunch | Dinner | Snacks",
+          "time": "HH:MM AM/PM",
+          "foods": [
+            {
+              "name": "string",
+              "quantity": "string",
+              "calories": number,
+              "where_to_buy": "string (specific to ${profile.country})",
+              "local_alternative": "string (optional)"
+            }
+          ]
+        }
+      ]
+    }
+    // ... one object for EACH of the 7 days, with varied meals
+  ],
+  "hydration": "string",
+  "supplements": ["string", ...],
+  "country_note": "string explaining the cultural tailoring"
+}`;
+}
+
+// ---- Exercise prompt (generates exercise_plan + summary/bmi/tips) ----
+export function buildExercisePrompt(profile: UserProfile): string {
+  return `Generate a personalized 7-day EXERCISE plan (plus a short summary, BMI note, and tips) for the following user. Return ONLY valid JSON matching the schema below — no markdown fences, no commentary.
+
+${profileContext(profile)}
+
+REQUIREMENTS
+1. Provide a 7-day weekly_schedule. Mark rest days inside the "rest_days" array AND still include those days in weekly_schedule (with focus "Rest" and an empty exercises array if you prefer, OR omit from weekly_schedule and only list in rest_days — your choice but be consistent).
+2. Every exercise MUST have a "youtube_search_query" string optimized for finding tutorial videos.
+3. Exercise selection, difficulty, sets/reps, and weekly training frequency MUST match the user's training experience above.
+4. Also tailor the workout intensity and movement choices to the user's age (${profile.age}) and biological sex (${profile.sex}) — e.g. more joint-friendly options and warm-ups for older users.
+5. Strictly respect the equipment constraints above. Never program an exercise that needs equipment the user does not have.
+6. "tips" must contain 3–5 short, actionable strings. "summary" is 2–3 friendly sentences. "bmi_analysis" is 1–2 sentences.
 
 REQUIRED JSON SCHEMA
 {
   "summary": "string (2-3 sentences, friendly)",
   "bmi_analysis": "string (1-2 sentences)",
-  "diet_plan": {
-    "daily_calories": number,
-    "macros": { "protein_g": number, "carbs_g": number, "fat_g": number },
-    "weekly_meals": [
-      {
-        "day": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
-        "meals": [
-          {
-            "meal": "Breakfast | Lunch | Dinner | Snacks",
-            "time": "HH:MM AM/PM",
-            "foods": [
-              {
-                "name": "string",
-                "quantity": "string",
-                "calories": number,
-                "where_to_buy": "string (specific to ${profile.country})",
-                "local_alternative": "string (optional)"
-              }
-            ]
-          }
-        ]
-      }
-      // ... one object for each of the 7 days, with varied meals
-    ],
-    "hydration": "string",
-    "supplements": ["string", ...],
-    "country_note": "string explaining the cultural tailoring"
-  },
   "exercise_plan": {
     "weekly_schedule": [
       {
@@ -109,7 +122,7 @@ REQUIRED JSON SCHEMA
             "sets": number,
             "reps": "string",
             "rest": "string",
-            "instructions": "string",
+            "instructions": "string (one sentence)",
             "youtube_search_query": "string"
           }
         ],

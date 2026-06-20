@@ -1,9 +1,17 @@
 // Server-side route that calls Gemini. The API key (GEMINI_API_KEY) stays on
 // the server and is never exposed to the browser.
+//
+// The diet (7-day, varied) and the exercise plan are generated as TWO parallel
+// Gemini calls. Splitting the work keeps each response small and fast, which
+// avoids the timeouts a single large request would hit.
 
 import { NextResponse } from "next/server";
-import { SYSTEM_PROMPT, buildUserPrompt } from "@/lib/prompts";
-import type { HealthPlan, UserProfile } from "@/lib/types";
+import {
+  SYSTEM_PROMPT,
+  buildDietPrompt,
+  buildExercisePrompt,
+} from "@/lib/prompts";
+import type { DietPlan, ExercisePlan, HealthPlan, UserProfile } from "@/lib/types";
 
 // Fastest / least-loaded models first. We only try two — enough redundancy
 // without blowing past Vercel's 60s function limit.
@@ -15,8 +23,7 @@ const MODEL_FALLBACKS = [
 // Hard ceiling so we return JSON before Vercel's gateway emits an HTML 504.
 const TOTAL_DEADLINE_MS = 55_000;
 // Per-Gemini-call ceiling — a hung request shouldn't eat the whole budget.
-// Higher now that we generate a full 7-day diet + 7-day workout plan.
-const PER_REQUEST_TIMEOUT_MS = 40_000;
+const PER_REQUEST_TIMEOUT_MS = 45_000;
 
 function endpointFor(model: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -79,7 +86,7 @@ function extractText(data: GeminiResponse): string {
   return text;
 }
 
-function safeParsePlan(raw: string): HealthPlan {
+function safeParseJson(raw: string): Record<string, unknown> {
   let text = raw.trim();
   if (text.startsWith("```")) {
     text = text.replace(/^```(?:json)?/i, "").replace(/```$/, "").trim();
@@ -92,11 +99,7 @@ function safeParsePlan(raw: string): HealthPlan {
     }
     text = text.slice(first, last + 1);
   }
-  const parsed = JSON.parse(text) as HealthPlan;
-  if (!parsed?.diet_plan || !parsed?.exercise_plan) {
-    throw new Error("Parsed JSON is missing required top-level keys");
-  }
-  return parsed;
+  return JSON.parse(text) as Record<string, unknown>;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -106,8 +109,9 @@ async function postToGemini(
   systemPrompt: string,
   userPrompt: string,
   apiKey: string,
-  deadline: number
-): Promise<HealthPlan> {
+  deadline: number,
+  requiredKeys: string[]
+): Promise<Record<string, unknown>> {
   assertTimeLeft(deadline);
 
   const timeoutMs = Math.min(
@@ -161,110 +165,108 @@ async function postToGemini(
   }
 
   const data = (await response.json()) as GeminiResponse;
-  let text: string;
+  let parsed: Record<string, unknown>;
   try {
-    text = extractText(data);
-  } catch (err) {
-    throw new GeminiParseError(
-      err instanceof Error ? err.message : "extract failed"
-    );
-  }
-  try {
-    return safeParsePlan(text);
+    parsed = safeParseJson(extractText(data));
   } catch (err) {
     throw new GeminiParseError(
       err instanceof Error ? err.message : "JSON parse failed"
     );
   }
-}
-
-async function tryModel(
-  model: string,
-  systemPrompt: string,
-  userPrompt: string,
-  apiKey: string,
-  deadline: number
-): Promise<HealthPlan> {
-  // One immediate attempt + one quick retry on transient errors.
-  const delaysMs = [0, 800];
-  let lastErr: unknown;
-
-  for (const delay of delaysMs) {
-    assertTimeLeft(deadline);
-    if (delay > 0) await sleep(delay);
-
-    try {
-      return await postToGemini(
-        model,
-        systemPrompt,
-        userPrompt,
-        apiKey,
-        deadline
-      );
-    } catch (err) {
-      lastErr = err;
-      if (err instanceof DeadlineExceeded) throw err;
-      if (err instanceof GeminiHttpError && err.isRetryable) continue;
-      throw err;
+  for (const key of requiredKeys) {
+    if (!(key in parsed)) {
+      throw new GeminiParseError(`Response missing required key: ${key}`);
     }
   }
-
-  throw lastErr ?? new Error("Unknown Gemini error");
+  return parsed;
 }
 
-async function generatePlanWithGemini(
-  profile: UserProfile,
-  apiKey: string
-): Promise<HealthPlan> {
-  const deadline = Date.now() + TOTAL_DEADLINE_MS;
-  const userPrompt = buildUserPrompt(profile);
-  const stricterPrompt =
+// Run one prompt: walk model fallbacks, with a quick backoff retry on transient
+// errors and a stricter-prompt retry on malformed JSON.
+async function runPrompt(
+  userPrompt: string,
+  apiKey: string,
+  deadline: number,
+  requiredKeys: string[]
+): Promise<Record<string, unknown>> {
+  const stricter =
     userPrompt +
     "\n\nIMPORTANT: Return ONLY raw JSON. No text before or after. No markdown code fences.";
 
   let lastErr: unknown;
 
   for (const model of MODEL_FALLBACKS) {
-    try {
-      assertTimeLeft(deadline);
-      return await tryModel(
-        model,
-        SYSTEM_PROMPT,
-        userPrompt,
-        apiKey,
-        deadline
-      );
-    } catch (err) {
-      lastErr = err;
-      if (err instanceof DeadlineExceeded) throw err;
+    // Immediate attempt + one quick retry on transient errors.
+    for (const delay of [0, 800]) {
+      try {
+        assertTimeLeft(deadline);
+        if (delay > 0) await sleep(delay);
+        return await postToGemini(
+          model,
+          SYSTEM_PROMPT,
+          userPrompt,
+          apiKey,
+          deadline,
+          requiredKeys
+        );
+      } catch (err) {
+        lastErr = err;
+        if (err instanceof DeadlineExceeded) throw err;
+        if (err instanceof GeminiHttpError && err.isRetryable) continue;
 
-      if (err instanceof GeminiParseError && remainingMs(deadline) > 8_000) {
-        try {
-          return await postToGemini(
-            model,
-            SYSTEM_PROMPT,
-            stricterPrompt,
-            apiKey,
-            deadline
-          );
-        } catch (err2) {
-          lastErr = err2;
+        if (err instanceof GeminiParseError && remainingMs(deadline) > 8_000) {
+          try {
+            return await postToGemini(
+              model,
+              SYSTEM_PROMPT,
+              stricter,
+              apiKey,
+              deadline,
+              requiredKeys
+            );
+          } catch (err2) {
+            lastErr = err2;
+            if (err2 instanceof DeadlineExceeded) throw err2;
+          }
         }
+        break; // move to next model
       }
     }
   }
 
-  if (
-    lastErr instanceof GeminiHttpError &&
-    (lastErr.status === 503 || lastErr.status === 429)
-  ) {
-    throw new Error(
-      "Gemini's free tier is temporarily overloaded. Please wait 30 seconds and try again."
-    );
-  }
-  throw lastErr instanceof Error
-    ? lastErr
-    : new Error("Unknown error generating plan");
+  throw lastErr ?? new Error("Unknown Gemini error");
+}
+
+async function generatePlan(
+  profile: UserProfile,
+  apiKey: string
+): Promise<HealthPlan> {
+  const deadline = Date.now() + TOTAL_DEADLINE_MS;
+
+  // Generate diet and exercise concurrently — roughly halves total latency.
+  const [dietJson, exerciseJson] = await Promise.all([
+    runPrompt(buildDietPrompt(profile), apiKey, deadline, [
+      "weekly_meals",
+      "daily_calories",
+    ]),
+    runPrompt(buildExercisePrompt(profile), apiKey, deadline, [
+      "exercise_plan",
+      "summary",
+    ]),
+  ]);
+
+  const diet_plan = dietJson as unknown as DietPlan;
+  const exercise_plan = exerciseJson.exercise_plan as unknown as ExercisePlan;
+
+  return {
+    summary: (exerciseJson.summary as string) ?? "",
+    bmi_analysis: (exerciseJson.bmi_analysis as string) ?? "",
+    diet_plan,
+    exercise_plan,
+    tips: Array.isArray(exerciseJson.tips)
+      ? (exerciseJson.tips as string[])
+      : [],
+  };
 }
 
 function validateProfile(p: unknown): UserProfile {
@@ -338,7 +340,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    const plan = await generatePlanWithGemini(profile, apiKey);
+    const plan = await generatePlan(profile, apiKey);
     return NextResponse.json({ plan });
   } catch (err) {
     if (err instanceof DeadlineExceeded) {
