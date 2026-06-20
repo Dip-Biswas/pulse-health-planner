@@ -46,8 +46,9 @@ export function StepReview({ profile }: StepReviewProps) {
       label: "Gym access",
       value: profile.hasGym
         ? `Yes · ${profile.gymType ?? "Commercial gym"}`
-        : "No gym",
+        : `No gym · ${profile.homeEquipment ?? "No equipment"}`,
     },
+    { label: "Experience", value: profile.experience },
     { label: "Fitness goal", value: profile.goal },
   ];
 

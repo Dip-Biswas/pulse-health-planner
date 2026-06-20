@@ -289,6 +289,12 @@ function validateProfile(p: unknown): UserProfile {
   if (typeof o.weightKg !== "number" || o.weightKg <= 0) {
     throw new Error("weightKg must be a positive number");
   }
+  if (
+    typeof o.experience !== "string" ||
+    !["0-6 months", "6 months to 1 year", "1 year+"].includes(o.experience)
+  ) {
+    throw new Error("experience is required");
+  }
   if (typeof o.goal !== "string") {
     throw new Error("goal is required");
   }

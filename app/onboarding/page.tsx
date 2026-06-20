@@ -16,9 +16,11 @@ import { generatePlan } from "@/lib/ai";
 import { saveStoredPlan } from "@/lib/storage";
 import type {
   BiologicalSex,
+  ExperienceLevel,
   FitnessGoal,
   GymType,
   HeightUnit,
+  HomeEquipment,
   UserProfile,
   WeightUnit,
 } from "@/lib/types";
@@ -35,6 +37,8 @@ interface FormState {
   weightUnit: WeightUnit;
   hasGym: boolean | null;
   gymType?: GymType;
+  homeEquipment?: HomeEquipment;
+  experience: ExperienceLevel | null;
   goal: FitnessGoal | null;
 }
 
@@ -48,6 +52,8 @@ const INITIAL_STATE: FormState = {
   weightUnit: "kg",
   hasGym: null,
   gymType: undefined,
+  homeEquipment: undefined,
+  experience: null,
   goal: null,
 };
 
@@ -66,6 +72,8 @@ function isStepValid(step: number, s: FormState): boolean {
     case 2:
       if (s.hasGym === null) return false;
       if (s.hasGym && !s.gymType) return false;
+      if (!s.hasGym && !s.homeEquipment) return false;
+      if (!s.experience) return false;
       return !!s.goal;
     case 3:
       return true;
@@ -99,6 +107,8 @@ export default function OnboardingPage() {
       weightUnit: state.weightUnit,
       hasGym: !!state.hasGym,
       gymType: state.gymType,
+      homeEquipment: state.hasGym ? undefined : state.homeEquipment,
+      experience: state.experience as ExperienceLevel,
       goal: state.goal as FitnessGoal,
     };
 
@@ -186,6 +196,8 @@ export default function OnboardingPage() {
               <StepFitness
                 hasGym={state.hasGym}
                 gymType={state.gymType}
+                homeEquipment={state.homeEquipment}
+                experience={state.experience}
                 goal={state.goal}
                 onChange={(p) => patch(p)}
               />
@@ -202,6 +214,10 @@ export default function OnboardingPage() {
                   weightUnit: state.weightUnit,
                   hasGym: !!state.hasGym,
                   gymType: state.gymType,
+                  homeEquipment: state.hasGym
+                    ? undefined
+                    : state.homeEquipment,
+                  experience: state.experience as ExperienceLevel,
                   goal: state.goal as FitnessGoal,
                 }}
               />

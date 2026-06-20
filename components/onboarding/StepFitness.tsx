@@ -9,20 +9,60 @@ import {
   TrendingUp,
   Activity,
   Wheat,
+  Sprout,
+  CalendarClock,
+  Trophy,
+  PersonStanding,
+  Cable,
 } from "lucide-react";
 import { OptionCard } from "@/components/ui/OptionCard";
-import type { FitnessGoal, GymType } from "@/lib/types";
+import type {
+  ExperienceLevel,
+  FitnessGoal,
+  GymType,
+  HomeEquipment,
+} from "@/lib/types";
 
 interface StepFitnessProps {
   hasGym: boolean | null;
   gymType: GymType | undefined;
+  homeEquipment: HomeEquipment | undefined;
+  experience: ExperienceLevel | null;
   goal: FitnessGoal | null;
   onChange: (patch: {
     hasGym?: boolean;
     gymType?: GymType;
+    homeEquipment?: HomeEquipment;
+    experience?: ExperienceLevel;
     goal?: FitnessGoal;
   }) => void;
 }
+
+const EXPERIENCE_OPTIONS: Array<{
+  value: ExperienceLevel;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+}> = [
+  {
+    value: "0-6 months",
+    title: "0–6 months",
+    description: "New to training",
+    icon: <Sprout className="h-5 w-5" />,
+  },
+  {
+    value: "6 months to 1 year",
+    title: "6 months – 1 year",
+    description: "Building consistency",
+    icon: <CalendarClock className="h-5 w-5" />,
+  },
+  {
+    value: "1 year+",
+    title: "1 year+",
+    description: "Experienced lifter",
+    icon: <Trophy className="h-5 w-5" />,
+  },
+];
 
 const GOAL_OPTIONS: Array<{
   value: FitnessGoal;
@@ -65,6 +105,8 @@ const GOAL_OPTIONS: Array<{
 export function StepFitness({
   hasGym,
   gymType,
+  homeEquipment,
+  experience,
   goal,
   onChange,
 }: StepFitnessProps) {
@@ -124,6 +166,50 @@ export function StepFitness({
           </div>
         </div>
       )}
+
+      {/* Home equipment (only for no-gym users) */}
+      {hasGym === false && (
+        <div className="flex flex-col gap-2 animate-fade-in-up">
+          <span className="text-xs font-medium uppercase tracking-wider text-white/60">
+            Do you have any equipment at home?
+          </span>
+          <div className="grid grid-cols-2 gap-3">
+            <OptionCard
+              selected={homeEquipment === "No equipment"}
+              onClick={() => onChange({ homeEquipment: "No equipment" })}
+              icon={<PersonStanding className="h-5 w-5" />}
+              title="No equipment"
+              description="Pure bodyweight only"
+            />
+            <OptionCard
+              selected={homeEquipment === "Basic equipment"}
+              onClick={() => onChange({ homeEquipment: "Basic equipment" })}
+              icon={<Cable className="h-5 w-5" />}
+              title="Basic equipment"
+              description="Bands and/or dumbbells"
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Training experience */}
+      <div className="flex flex-col gap-2">
+        <span className="text-xs font-medium uppercase tracking-wider text-white/60">
+          How long have you been exercising?
+        </span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {EXPERIENCE_OPTIONS.map((opt) => (
+            <OptionCard
+              key={opt.value}
+              selected={experience === opt.value}
+              onClick={() => onChange({ experience: opt.value })}
+              icon={opt.icon}
+              title={opt.title}
+              description={opt.description}
+            />
+          ))}
+        </div>
+      </div>
 
       {/* Goal */}
       <div className="flex flex-col gap-2">

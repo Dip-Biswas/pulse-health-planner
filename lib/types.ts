@@ -11,6 +11,15 @@ export type FitnessGoal =
 
 export type GymType = "Home gym" | "Commercial gym";
 
+// How long the user has been training consistently.
+export type ExperienceLevel =
+  | "0-6 months"
+  | "6 months to 1 year"
+  | "1 year+";
+
+// For users without gym access: what equipment (if any) they own at home.
+export type HomeEquipment = "No equipment" | "Basic equipment";
+
 export type HeightUnit = "cm" | "ftin";
 export type WeightUnit = "kg" | "lbs";
 
@@ -26,6 +35,10 @@ export interface UserProfile {
   weightUnit: WeightUnit;
   hasGym: boolean;
   gymType?: GymType;
+  // Only meaningful when hasGym === false.
+  homeEquipment?: HomeEquipment;
+  // Training history — drives exercise difficulty/volume.
+  experience: ExperienceLevel;
   goal: FitnessGoal;
 }
 
