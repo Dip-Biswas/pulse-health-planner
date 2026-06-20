@@ -13,9 +13,10 @@ const MODEL_FALLBACKS = [
 ] as const;
 
 // Hard ceiling so we return JSON before Vercel's gateway emits an HTML 504.
-const TOTAL_DEADLINE_MS = 52_000;
+const TOTAL_DEADLINE_MS = 55_000;
 // Per-Gemini-call ceiling — a hung request shouldn't eat the whole budget.
-const PER_REQUEST_TIMEOUT_MS = 28_000;
+// Higher now that we generate a full 7-day diet + 7-day workout plan.
+const PER_REQUEST_TIMEOUT_MS = 40_000;
 
 function endpointFor(model: string): string {
   return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
@@ -130,7 +131,7 @@ async function postToGemini(
           generationConfig: {
             responseMimeType: "application/json",
             temperature: 0.6,
-            maxOutputTokens: 6144,
+            maxOutputTokens: 8192,
           },
         }),
       }

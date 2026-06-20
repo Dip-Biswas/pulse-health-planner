@@ -56,8 +56,8 @@ USER PROFILE
 
 REQUIREMENTS
 1. Diet must reflect ${profile.country}'s common cuisine, ingredients, and meal customs.
-2. For every food item, set "where_to_buy" to realistic stores/markets the user would find in ${profile.country}.
-3. Provide 4 meals: Breakfast, Lunch, Dinner, and Snacks.
+2. For every food item, set "where_to_buy" to a realistic store/market in ${profile.country} (keep it brief).
+3. Provide a FULL 7-day diet in "weekly_meals" — one entry per day Monday through Sunday. Each day MUST contain 4 meals: Breakfast, Lunch, Dinner, and Snacks. The meals MUST be genuinely VARIED across the week (do not repeat the same dishes every day) while keeping each day close to the daily_calories target. Keep each meal to 1–3 food items to stay concise.
 4. Provide a 7-day weekly_schedule. Mark rest days inside the "rest_days" array AND still include those days in weekly_schedule (with focus "Rest" and an empty exercises array if you prefer, OR omit from weekly_schedule and only list in rest_days — your choice but be consistent).
 5. Every exercise MUST have a "youtube_search_query" string optimized for finding tutorial videos.
 6. daily_calories and macros must align with the user's goal (deficit for Lose Weight, surplus for Gain Weight/Build Muscle, maintenance for Stay Healthy/Improve Endurance).
@@ -73,20 +73,26 @@ REQUIRED JSON SCHEMA
   "diet_plan": {
     "daily_calories": number,
     "macros": { "protein_g": number, "carbs_g": number, "fat_g": number },
-    "meals": [
+    "weekly_meals": [
       {
-        "meal": "Breakfast | Lunch | Dinner | Snacks",
-        "time": "HH:MM AM/PM",
-        "foods": [
+        "day": "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday",
+        "meals": [
           {
-            "name": "string",
-            "quantity": "string",
-            "calories": number,
-            "where_to_buy": "string (specific to ${profile.country})",
-            "local_alternative": "string (optional)"
+            "meal": "Breakfast | Lunch | Dinner | Snacks",
+            "time": "HH:MM AM/PM",
+            "foods": [
+              {
+                "name": "string",
+                "quantity": "string",
+                "calories": number,
+                "where_to_buy": "string (specific to ${profile.country})",
+                "local_alternative": "string (optional)"
+              }
+            ]
           }
         ]
       }
+      // ... one object for each of the 7 days, with varied meals
     ],
     "hydration": "string",
     "supplements": ["string", ...],

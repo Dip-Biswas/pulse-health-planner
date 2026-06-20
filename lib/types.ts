@@ -64,10 +64,17 @@ export interface Meal {
   foods: FoodItem[];
 }
 
+// One day's worth of meals within the weekly diet plan.
+export interface DayMeals {
+  day: string;
+  meals: Meal[];
+}
+
 export interface DietPlan {
   daily_calories: number;
   macros: Macros;
-  meals: Meal[];
+  // A full 7-day rotation so meals stay varied across the week.
+  weekly_meals: DayMeals[];
   hydration: string;
   supplements: string[];
   country_note: string;
